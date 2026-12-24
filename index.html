@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Автоматический онбординг клиента: демо</title>
+<style>
+  :root { --bg:#0e1320; --card:#161d2e; --line:#28334d; --text:#e8edf7; --mute:#94a1bb; --acc:#5b9bff; --ok:#3ecf8e; --warn:#f2b84b; --bad:#ef6b6b; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f3f5fa; --card:#fff; --line:#dbe1ee; --text:#18202f; --mute:#5b6781; --acc:#2b6be0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { border-bottom:1px solid var(--line); background:var(--card); }
+  .bar { max-width:920px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .brand { font-weight:700; }
+  nav { display:flex; gap:6px; margin-left:auto; }
+  nav a { padding:8px 14px; border-radius:10px; color:var(--mute); text-decoration:none; font-size:15px; }
+  nav a.on { background:var(--acc); color:#fff; }
+  main { max-width:920px; margin:0 auto; padding:24px 16px 56px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  p.sub { color:var(--mute); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; margin-bottom:16px; }
+  .steps { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .steps span { flex:1; min-width:90px; text-align:center; padding:8px 6px; border-radius:10px; border:1px solid var(--line); color:var(--mute); font-size:14px; }
+  .steps span.on { border-color:var(--acc); color:var(--text); }
+  .steps span.done { border-color:var(--ok); color:var(--ok); }
+  label { display:block; font-weight:600; margin:14px 0 6px; }
+  input[type=text], input[type=email], textarea, select { width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  textarea { min-height:90px; resize:vertical; }
+  .drop { border:2px dashed var(--line); border-radius:14px; padding:26px; text-align:center; color:var(--mute); cursor:pointer; }
+  .drop.has { border-color:var(--ok); color:var(--ok); }
+  button { padding:11px 20px; border:0; border-radius:10px; background:var(--acc); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--mute); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; margin-top:18px; }
+  .pipe { list-style:none; margin:0; padding:0; }
+  .pipe li { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); }
+  .pipe li:last-child { border:0; }
+  .dot { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); flex:none; display:grid; place-items:center; font-size:12px; }
+  .pipe li.run .dot { border-color:var(--acc); animation:pulse 1s infinite; }
+  .pipe li.done .dot { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .pipe li.fail .dot { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .pipe small { color:var(--mute); display:block; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(91,155,255,.2); } }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+  .tag { padding:2px 10px; border-radius:999px; font-size:13px; border:1px solid var(--line); }
+  .tag.ok { border-color:var(--ok); color:var(--ok); } .tag.run { border-color:var(--acc); color:var(--acc); } .tag.wait { border-color:var(--warn); color:var(--warn); } .tag.bad { border-color:var(--bad); color:var(--bad); }
+  .log { font:13px/1.6 ui-monospace,Menlo,Consolas,monospace; color:var(--mute); max-height:240px; overflow:auto; background:var(--bg); border-radius:10px; padding:12px; }
+  .note { color:var(--mute); font-size:14px; margin-top:24px; }
+  .hide { display:none; }
+  @media (prefers-reduced-motion: reduce) { .pipe li.run .dot { animation:none; } }
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="brand">Онбординг клиента</span><nav><a href="#/start" id="n1">Страница клиента</a><a href="#/admin" id="n2">Админка</a></nav></div></header>
+<main id="app"></main>
+<script>
+// Шаги автоматической настройки: что делает система после оплаты
+const PIPE = [
+  ['Создание профиля клиента', 'Заводим карточку и почтовый ящик для кодов подтверждения'],
+  ['Проверка резюме', 'Разбор файла, поиск пропусков, проверка контактов'],
+  ['Подбор вакансий', 'Собираем поисковые задачи: должность × город, не больше 30'],
+  ['Отбор подходящих', 'Правила оценки вакансий под опыт, зарплату и локацию клиента'],
+  ['Настройка ботов подачи', 'Профиль браузера, прокси, конфигурации для двух типов анкет'],
+  ['Запуск', 'Включаем подачи и пишем клиенту, что всё работает']
+];
+const state = { step:0, data:{ name:'', email:'', file:'', role:'', city:'', salary:'', remote:'да' }, run:null };
+const reqs = [
+  { id:101, name:'Алекс Пример', role:'QA-инженер', status:'ok', done:6, ts:'вчера 14:02' },
+  { id:102, name:'Мария Тестова', role:'Аналитик данных', status:'run', done:3, ts:'сегодня 09:40' },
+  { id:103, name:'Иван Образцов', role:'Product Manager', status:'wait', done:0, ts:'сегодня 10:15' }
+];
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function nav(){ const h = location.hash || '#/start'; $('#n1').className = h.startsWith('#/start') ? 'on':''; $('#n2').className = h.startsWith('#/admin') ? 'on':''; }
+
+function stepsBar(n){ const names=['Контакты','Резюме','Анкета','Оплата']; return '<div class="steps">'+names.map((t,i)=>`<span class="${i<n?'done':i===n?'on':''}">${i+1}. ${t}</span>`).join('')+'</div>'; }
+
+function viewStart(){
+  const d = state.data;
+  if (state.step === 4) return viewRun();
+  let body = '';
+  if (state.step === 0) body = `<label>Имя и фамилия</label><input type="text" id="f_name" value="${d.name}" placeholder="Алекс Пример"><label>Эл. почта</label><input type="email" id="f_email" value="${d.email}" placeholder="alex@example.com">`;
+  if (state.step === 1) body = `<div class="drop ${d.file?'has':''}" id="drop">${d.file ? '✓ '+d.file : 'Нажмите, чтобы выбрать файл резюме (демо: файл никуда не отправляется)'}</div><input type="file" id="f_file" class="hide" accept=".docx,.pdf">`;
+  if (state.step === 2) body = `<label>Какую должность ищете</label><input type="text" id="f_role" value="${d.role}" placeholder="QA-инженер"><label>Город</label><input type="text" id="f_city" value="${d.city}" placeholder="Берлин"><label>Желаемая зарплата в месяц</label><input type="text" id="f_salary" value="${d.salary}" placeholder="от 4 000"><label>Удалённая работа подходит?</label><select id="f_remote"><option>да</option><option>только удалённо</option><option>нет</option></select>`;
+  if (state.step === 3) body = `<p>Всё готово к запуску. Это демо: оплата имитируется одной кнопкой, реальных платежей нет.</p><div class="card" style="margin:0"><b>${d.name||'Клиент'}</b><br><span style="color:var(--mute)">${d.role||'должность'} · ${d.city||'город'} · ${d.salary||'зарплата'}</span></div>`;
+  return `<h1>Подключение за 5 минут</h1><p class="sub">Без менеджера: заполните форму, и система сама настроит поиск и подачи.</p>
+  <div class="card">${stepsBar(state.step)}${body}<div class="row">${state.step>0?'<button class="ghost" id="back">Назад</button>':''}<button id="next">${state.step===3?'Оплатить и запустить':'Далее'}</button></div><div id="err" style="color:var(--bad);margin-top:10px"></div></div>`;
+}
+function bindStart(){
+  const err = m => { const e=$('#err'); if(e) e.textContent=m; };
+  const next = $('#next'), back = $('#back');
+  if (back) back.onclick = () => { state.step--; render(); };
+  const drop = $('#drop'), file = $('#f_file');
+  if (drop) { drop.onclick = () => file.click(); file.onchange = () => { if(file.files[0]){ state.data.file = file.files[0].name; render(); } }; }
+  if (next) next.onclick = () => {
+    const d = state.data, g = id => { const e = $('#'+id); return e ? e.value.trim() : ''; };
+    if (state.step===0){ d.name=g('f_name'); d.email=g('f_email'); if(!d.name||!/.+@.+\..+/.test(d.email)) return err('Введите имя и корректную почту'); }
+    if (state.step===1){ if(!d.file) return err('Выберите файл резюме'); }
+    if (state.step===2){ d.role=g('f_role'); d.city=g('f_city'); d.salary=g('f_salary'); d.remote=g('f_remote'); if(!d.role||!d.city) return err('Укажите должность и город'); }
+    if (state.step===3){ state.step=4; render(); startRun(); return; }
+    state.step++; render();
+  };
+}
+
+// Имитация конвейера: каждый шаг занимает пару секунд и пишет в журнал
+function viewRun(){
+  const r = state.run || { i:-1, log:[] };
+  const items = PIPE.map((p,i)=>`<li class="${i<r.i?'done':i===r.i?(r.failed?'fail':'run'):''}"><span class="dot">${i<r.i?'✓':r.failed&&i===r.i?'!':''}</span><div><b>${p[0]}</b><small>${p[1]}</small></div></li>`).join('');
+  const done = r.i >= PIPE.length;
+  return `<h1>${done?'Готово: боты работают':'Настраиваем всё для вас'}</h1><p class="sub">${done?'Мы напишем на '+state.data.email+', как только появятся первые отклики.':'Это занимает несколько минут, страницу можно закрыть.'}</p>
+  <div class="card"><ul class="pipe">${items}</ul></div>
+  <div class="card"><div class="log" id="log">${r.log.join('<br>')}</div></div>
+  <div class="row"><button class="ghost" id="again">Пройти заново</button></div>`;
+}
+async function startRun(){
+  const r = state.run = { i:0, log:[], failed:false };
+  const t = () => new Date().toLocaleTimeString('ru-RU');
+  for (let i=0;i<PIPE.length;i++){
+    r.i = i; r.log.push(`${t()}  начало: ${PIPE[i][0]}`); if(location.hash.startsWith('#/start')) render();
+    await sleep(1400);
+    r.log.push(`${t()}  готово: ${PIPE[i][0]}`);
+  }
+  r.i = PIPE.length; if(location.hash.startsWith('#/start')) render();
+}
+function bindRun(){ const a=$('#again'); if(a) a.onclick=()=>{ state.step=0; state.run=null; render(); }; const l=$('#log'); if(l) l.scrollTop=l.scrollHeight; }
+
+// Админка: список заявок, ручной запуск и отмена
+function viewAdmin(){
+  const tag = s => ({ok:'<span class="tag ok">запущен</span>',run:'<span class="tag run">идёт настройка</span>',wait:'<span class="tag wait">ждёт оплаты</span>',bad:'<span class="tag bad">отменён</span>'}[s]);
+  const rows = reqs.map(q=>`<tr><td>#${q.id}</td><td>${q.name}<br><small style="color:var(--mute)">${q.role}</small></td><td>${tag(q.status)}</td><td>${q.done}/${PIPE.length}</td><td>${q.ts}</td><td>${q.status==='wait'?`<button data-a="pay" data-id="${q.id}">Отметить оплату</button> `:''}${q.status==='run'||q.status==='wait'?`<button class="ghost" data-a="cancel" data-id="${q.id}">Отменить</button>`:''}</td></tr>`).join('');
+  return `<h1>Заявки клиентов</h1><p class="sub">Видно, на каком шаге каждая заявка, и можно вмешаться вручную. Данные вымышленные.</p>
+  <div class="card"><table><thead><tr><th>№</th><th>Клиент</th><th>Статус</th><th>Шаги</th><th>Создана</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="card"><h3 style="margin:0 0 8px">Журнал</h3><div class="log">${state.alog.join('<br>')||'Пока пусто. Нажмите «Отметить оплату» у заявки.'}</div></div>`;
+}
+state.alog = [];
+function bindAdmin(){
+  document.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const q = reqs.find(x=>x.id==b.dataset.id), t = () => new Date().toLocaleTimeString('ru-RU');
+    if (b.dataset.a==='cancel'){ q.status='bad'; state.alog.push(`${t()}  заявка #${q.id} отменена вручную`); render(); return; }
+    q.status='run'; state.alog.push(`${t()}  заявка #${q.id}: оплата отмечена, запуск конвейера`); render();
+    for (let i=q.done;i<PIPE.length;i++){ await sleep(1200); if(q.status!=='run') return; q.done=i+1; state.alog.push(`${t()}  #${q.id}: ${PIPE[i][0]} — готово`); if(location.hash.startsWith('#/admin')) render(); }
+    q.status='ok'; state.alog.push(`${t()}  заявка #${q.id}: боты запущены`); if(location.hash.startsWith('#/admin')) render();
+  });
+}
+
+function render(){
+  nav(); const h = location.hash || '#/start';
+  if (h.startsWith('#/admin')) { app.innerHTML = viewAdmin() + note(); bindAdmin(); }
+  else { app.innerHTML = viewStart() + note(); state.step===4 ? bindRun() : bindStart(); }
+}
+const note = () => '<p class="note">Учебная демонстрация идеи. Все имена и данные вымышленные, оплата и подачи не выполняются. Показывает, как устроена воронка: клиент сам проходит форму, система по шагам настраивает всё остальное, а администратор видит журнал и может вмешаться.</p>';
+window.addEventListener('hashchange', render); render();
+</script>
+</body>
+</html>
